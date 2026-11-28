@@ -155,9 +155,14 @@ jobs:
           cd "$dir"
           npm init -y >/dev/null
           # npm accepts a publish at once but says it "may take a few minutes to become available";
-          # measured: about three minutes. The wait has to outlast that, or a good release fails here.
-          for attempt in $(seq 1 20); do
-            npm install "@iyulab/m3l@$version" && break
+          # measured: about three minutes, and once more than ten (0.29.0 — the package was published and became installable
+          # after this step had given up). The wait has to outlast that, or a good release fails here: up to 30 minutes.
+          installed=false
+          for attempt in $(seq 1 60); do
+            if npm install "@iyulab/m3l@$version"; then installed=true; break; fi
             echo "install attempt $attempt failed; waiting for the registry"; sleep 30
           done
+          if [ "$installed" != true ]; then
+            echo "::error::@iyulab/m3l@$version was published but could not be installed within 30 minutes"; exit 1
+          fi
           node installed.smoke.mjs

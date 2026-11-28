@@ -2184,6 +2184,11 @@ Physically stored views for performance optimization:
 over related rows is a `@rollup` — so this expression is platform SQL; how a grouped view states an aggregate of its own
 rows portably is an open question of RFC-0005.
 
+`### Refresh` declares **when** the stored rows are to be brought up to date. Carrying that out — a scheduled job, a
+refresh after the source tables change, a manual step — belongs to the implementation and the deployment, not to the model:
+the language has no scheduler, and the same model may refresh differently in two deployments. An implementation that does
+not carry a declared strategy out says so, rather than producing a stored view that is silently never refreshed.
+
 #### 4.7.6 View Nesting
 
 A view can use another view as its data source by specifying it in the `from` directive:

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Documentation
+
+- A materialized view's `### Refresh` (§4.7.5) declares when its rows are brought up to date; carrying that out belongs to the
+  implementation and the deployment, and an implementation that does not carry a declared strategy out is to say so. The
+  specification now says where that line is, which it left unstated.
+
 ## [0.29.0] - 2026-11-28
 
 ### Added

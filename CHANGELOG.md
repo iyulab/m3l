@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-07
+
 ### Documentation
 
 - A materialized view's `### Refresh` (§4.7.5) declares when its rows are brought up to date; carrying that out belongs to the

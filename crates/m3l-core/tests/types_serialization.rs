@@ -344,7 +344,8 @@ fn catalogs_content() {
     assert!(TYPE_CATALOG.contains("string"));
     assert!(TYPE_CATALOG.contains("datetime")); // deprecated but still accepted
     assert!(!TYPE_CATALOG.contains("unknown_type"));
-    assert_eq!(TYPE_CATALOG.len(), 26);
+    assert!(TYPE_CATALOG.contains("writesequence"));
+    assert_eq!(TYPE_CATALOG.len(), 27);
 
     // Standard attributes
     assert!(STANDARD_ATTRIBUTES.contains("primary"));

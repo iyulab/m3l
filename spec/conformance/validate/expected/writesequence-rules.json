@@ -1,0 +1,14 @@
+{
+  "diagnostics": [
+    {
+      "code": "M3L-E037",
+      "line": 10,
+      "severity": "error"
+    },
+    {
+      "code": "M3L-E024",
+      "line": 14,
+      "severity": "error"
+    }
+  ]
+}

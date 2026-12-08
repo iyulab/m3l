@@ -3032,7 +3032,7 @@ FieldName      ← Identifier ('(' Label ')')?
 TypeExpr       ← BaseType TypeParams? Nullable? Array?
 BaseType       ← 'string' / 'integer' / 'decimal' / 'boolean' / 'text' / 'timestamp'
                / 'date' / 'time' / 'identifier' / 'enum' / 'object' / 'json' / 'binary'
-               / 'long' / 'short' / 'byte' / 'float' / 'double' / 'rowversion'
+               / 'long' / 'short' / 'byte' / 'float' / 'double' / 'rowversion' / 'writesequence'
                / 'email' / 'phone' / 'url' / 'money' / 'percentage'
                / 'map' '<' TypeExpr ',' _ TypeExpr '>'
                / Identifier
@@ -3118,6 +3118,7 @@ The following table defines all official M3L types. Types not listed here are tr
 | `identifier` | — | Unique ID (UUID or platform-specific) | `identifier` |
 | `binary` | `(maxSize)?` | Binary data | `binary(1048576)` |
 | `rowversion` | — | Row version maintained by the database engine — see below | `rowversion` |
+| `writesequence` | — | Position of the transaction that wrote the row, assigned by the database engine — see below | `writesequence` |
 
 **Numeric widths.** Every integer and floating-point type states its width, so each maps to one
 native type without the consumer having to guess. The integer ladder is `byte` (8, unsigned) →
@@ -3149,6 +3150,30 @@ How the version is stored is a consumer mapping, not part of the language. An en
 version column type uses it (SQL Server `rowversion`); an engine without one maps the field to the
 mechanism it has instead (PostgreSQL's `xmin` system column), and may then create no column for it
 at all.
+
+**Write sequences.** A `writesequence` field holds a value the database engine assigns from the
+transaction that writes the row. Unlike a row version, its order is the point: values from different
+transactions compare in the order the engine handed them out, and the engine can say how far that
+order is settled — a bound below which every value belongs to a transaction that has already
+finished. A reader that remembers the last value it read, and reads on only up to that bound, sees
+every row exactly once even when a transaction that started earlier commits later: the late row
+arrives late, it is not skipped. Rows written by one transaction may share a value.
+
+The type is meant for rows that are written once and not updated — an append-only record. Whether
+an update assigns a new value is the engine's: one that keeps a single version column per row
+refreshes it (SQL Server), one that stamps the inserting transaction does not (PostgreSQL).
+
+- A model has **at most one** `writesequence` field, counting inherited ones, and none beside a
+  `rowversion` field (`M3L-E037`) — an engine that stores either as its row version column has one
+  such column per table.
+- The rules for a row version's modifiers and attributes apply unchanged (`M3L-E024`): never
+  nullable, an array, or given a default, never `@pk`, `@primary`, `@unique`, `@reference` or `@fk`.
+  An index is allowed, and is what a reader that reads on from a value wants.
+
+How the value is stored is a consumer mapping. An engine with a row version column type can use it
+(SQL Server `rowversion`, with `MIN_ACTIVE_ROWVERSION()` as the bound); an engine with transaction
+ids can store the writing transaction's id (PostgreSQL `xid8` defaulting to `pg_current_xact_id()`,
+with `pg_snapshot_xmin(pg_current_snapshot())` as the bound).
 
 #### 10.4.2 Semantic Types (Shorthands)
 
@@ -3246,7 +3271,7 @@ Conforming parsers should use these error codes for consistent diagnostics.
 | `M3L-E021` | `::extend({arg})` takes no argument | An extend block names its target with the declaration name (`## Target ::extend`), so a parenthesised argument has nowhere to go. Reported rather than ignored because the silence misleads: `## Other ::extend(Base)` is read as extending `Other`, and the resulting `M3L-E011` names a target the author never wrote. Empty parentheses are reported too — they merge correctly, which is why the mistake is only discovered once a name is put inside them |
 | `M3L-E022` | Lookup path segment `{segment}` is not a field of `{model}` | A segment of an `@lookup` path names no field on the model reached at that point (§4.5.4 Path resolution). The walk follows each key's `@reference`/`@fk`; a segment after a reference to a model the document does not define is not checked |
 | `M3L-E023` | `{model}` declares more than one rowversion field ({fields}) | A model has more than one `rowversion` field (§10.4.1), counting fields it inherits. Reported at the second one |
-| `M3L-E024` | rowversion field `{field}` in `{model}` cannot {contradiction} | A `rowversion` field (§10.4.1) is nullable, an array, or given a default, or carries `@pk`, `@primary`, `@unique`, `@reference` or `@fk` — each gives someone other than the engine a say in a value the engine sets on every write |
+| `M3L-E024` | {type} field `{field}` in `{model}` cannot {contradiction} | A `rowversion` or `writesequence` field (§10.4.1) is nullable, an array, or given a default, or carries `@pk`, `@primary`, `@unique`, `@reference` or `@fk` — each gives someone other than the engine a say in a value the engine sets on every write |
 | `M3L-E025` | View `{view}` field `{field}`: `@from({target})` — {problem} | An `@from(Relation.field)` in a view names a relation that is not the view's `from` or a `join`, or a field that relation does not have (§4.7.1). A relation that is itself undefined is reported once, as `M3L-E004`; a view whose source is a SQL code block (§4.7.8) is not checked |
 | `M3L-E026` | `{what}` twice for platform `{platform}` — one expression per platform | A platform declared twice for one expression — two `@computed_raw` on a field, two `where_raw:` in a rollup, or two `- where_raw:` lines in a view's Source (§10.7.5). One expression per platform is what lets an implementation pick its own without guessing |
 | `M3L-E027` | `@lookup` chain loops back to itself: `{loop}` | A Lookup field's path ends on a Lookup field whose dependencies lead back to the first (§4.5.4). Reported once per loop, at the loop's first field in declaration order |
@@ -3259,6 +3284,7 @@ Conforming parsers should use these error codes for consistent diagnostics.
 | `M3L-E034` | `@import "{path}" as {alias}`: the alias is already given to the import at line {line} | One file gives one alias to two imports (§10.6.2) — an alias names one file |
 | `M3L-E035` | Field `{field}` in `{model}`: the key's target `{target}` names no model | A `@reference(Model)` or `@fk(Model.field)` names no model, view or flow of the files read (§2.1.3) — the key's counterpart of `M3L-E004` (a view source), `M3L-E007` (a parent) and `M3L-E011` (an extend target). A target that fits more than one is `M3L-E008`; one with a scheme (`external://…`, §5.2) is not judged. At the field's line, once where a copied field was written |
 | `M3L-E036` | View `{view}` field `{field}`: `@from({target})` reads a left_join, so the field must be nullable | A view field projects a column of a relation its source joins with `left_join:` (§4.7.1) and is declared without `?` — where the join finds no row the column is null. At the field's line |
+| `M3L-E037` | `{model}` declares a writesequence beside another engine-set field ({fields}) | A model has a `writesequence` field (§10.4.1) and a second one, or a `rowversion` beside it, counting fields it inherits. Reported at the second engine-set field |
 
 #### 10.5.2 Warnings
 

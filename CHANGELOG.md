@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `writesequence` primitive type (§10.4.1): a value the database engine assigns from the transaction that writes the row,
+  ordered across transactions, with an engine-side bound below which every value belongs to a finished transaction — so a
+  reader that reads on from the last value it saw gets every row once, even when an earlier transaction commits later. Meant
+  for append-only rows. Takes the row version's rules (`M3L-E024`); a model has at most one and none beside a `rowversion`
+  (`M3L-E037`).
+
 ## [0.29.1] - 2026-12-07
 
 ### Documentation

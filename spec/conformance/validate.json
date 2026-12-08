@@ -44,6 +44,12 @@
       "strict": false
     },
     {
+      "name": "writesequence-rules",
+      "input": "validate/inputs/writesequence-rules.m3l.md",
+      "expected": "validate/expected/writesequence-rules.json",
+      "strict": false
+    },
+    {
       "name": "platform-expressions",
       "input": "validate/inputs/platform-expressions.m3l.md",
       "expected": "validate/expected/platform-expressions.json",

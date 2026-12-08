@@ -384,22 +384,32 @@ fn check_deprecated_syntax(fields: &[FieldNode], warnings: &mut Vec<Diagnostic>)
 /// The type the database engine maintains as the row's version (§10.4.1).
 const ROW_VERSION_TYPE: &str = "rowversion";
 
-/// Attributes that would give someone other than the engine a say in a row version's value or
-/// identity. A row version changes on every update, so it can be neither a key nor a reference.
-const NOT_ALLOWED_ON_ROW_VERSION: [&str; 5] = ["pk", "primary", "unique", "reference", "fk"];
+/// The type that carries the position the engine gives the transaction writing the row (§10.4.1).
+const WRITE_SEQUENCE_TYPE: &str = "writesequence";
 
-/// M3L-E023 — more than one row version in a model. M3L-E024 — a row version that is nullable,
-/// an array, defaulted, or carries an attribute from [`NOT_ALLOWED_ON_ROW_VERSION`].
+/// Attributes that would give someone other than the engine a say in an engine-set value or its
+/// identity. A row version changes on every update and a write sequence is shared by every row one
+/// transaction writes, so neither can be a key or a reference.
+const NOT_ALLOWED_ON_ENGINE_SET: [&str; 5] = ["pk", "primary", "unique", "reference", "fk"];
+
+/// M3L-E023 — more than one row version in a model. M3L-E037 — a write sequence that is not the
+/// model's only engine-set field (a second write sequence, or one beside a row version). M3L-E024 —
+/// an engine-set field that is nullable, an array, defaulted, or carries an attribute from
+/// [`NOT_ALLOWED_ON_ENGINE_SET`].
 fn validate_row_versions(
     model: &ModelNode,
     reported: &mut HashSet<(String, usize)>,
     errors: &mut Vec<Diagnostic>,
 ) {
-    let row_versions: Vec<&FieldNode> = model
-        .fields
-        .iter()
-        .filter(|f| f.field_type.as_deref() == Some(ROW_VERSION_TYPE))
-        .collect();
+    let of_type = |name: &str| -> Vec<&FieldNode> {
+        model
+            .fields
+            .iter()
+            .filter(|f| f.field_type.as_deref() == Some(name))
+            .collect()
+    };
+    let row_versions = of_type(ROW_VERSION_TYPE);
+    let write_sequences = of_type(WRITE_SEQUENCE_TYPE);
 
     if row_versions.len() > 1 {
         let names: Vec<&str> = row_versions.iter().map(|f| f.name.as_str()).collect();
@@ -418,7 +428,30 @@ fn validate_row_versions(
         });
     }
 
-    for field in row_versions {
+    if !write_sequences.is_empty() && write_sequences.len() + row_versions.len() > 1 {
+        let mut engine_set: Vec<&FieldNode> = row_versions
+            .iter()
+            .chain(write_sequences.iter())
+            .copied()
+            .collect();
+        engine_set.sort_by_key(|f| (f.loc.file.clone(), f.loc.line));
+        let names: Vec<&str> = engine_set.iter().map(|f| f.name.as_str()).collect();
+        let second = engine_set[1];
+        errors.push(Diagnostic {
+            code: "M3L-E037".into(),
+            severity: DiagnosticSeverity::Error,
+            file: second.loc.file.clone(),
+            line: second.loc.line,
+            col: 1,
+            message: format!(
+                "\"{}\" declares a writesequence beside another engine-set field ({}) —                  a row has one writesequence and no rowversion beside it",
+                model.name,
+                names.join(", ")
+            ),
+        });
+    }
+
+    for field in row_versions.into_iter().chain(write_sequences) {
         if !reported.insert((field.loc.file.clone(), field.loc.line)) {
             continue;
         }
@@ -435,7 +468,7 @@ fn validate_row_versions(
         let attributes: Vec<String> = field
             .attributes
             .iter()
-            .filter(|a| NOT_ALLOWED_ON_ROW_VERSION.contains(&a.name.as_str()))
+            .filter(|a| NOT_ALLOWED_ON_ENGINE_SET.contains(&a.name.as_str()))
             .map(|a| format!("@{}", a.name))
             .collect();
 
@@ -449,6 +482,12 @@ fn validate_row_versions(
         if contradictions.is_empty() {
             continue;
         }
+        let type_name = field.field_type.as_deref().unwrap_or(ROW_VERSION_TYPE);
+        let why = if type_name == ROW_VERSION_TYPE {
+            "the engine sets its value on every write"
+        } else {
+            "the engine sets its value from the writing transaction"
+        };
         errors.push(Diagnostic {
             code: "M3L-E024".into(),
             severity: DiagnosticSeverity::Error,
@@ -456,10 +495,12 @@ fn validate_row_versions(
             line: field.loc.line,
             col: 1,
             message: format!(
-                "rowversion field \"{}\" in \"{}\" cannot {} — the engine sets its value on every write",
+                "{} field \"{}\" in \"{}\" cannot {} — {}",
+                type_name,
                 field.name,
                 model.name,
-                contradictions.join(" or ")
+                contradictions.join(" or "),
+                why
             ),
         });
     }

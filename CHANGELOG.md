@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-12
+
 ### Added
 
 - `writesequence` primitive type (§10.4.1): a value the database engine assigns from the transaction that writes the row,

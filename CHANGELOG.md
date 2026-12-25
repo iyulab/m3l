@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **An attribute on a header reads its arguments to the parenthesis that closes them**, as one on a field line does.
+  `## Period @check("NOT (a = 1 AND b = 2)", name: "x")` was cut at the first `)`: the expression lost its end, the name was
+  lost, and the rest was reported as words of the header (`M3L-W010`).
+
 ## [0.31.0] - 2026-12-25
 
 ### Fixed

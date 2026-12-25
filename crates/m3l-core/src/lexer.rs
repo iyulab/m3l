@@ -69,13 +69,7 @@ static RE_NESTED_KV: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^([\w]+)(?:\(([^)]*)\))?\s*:\s*(.+)$").unwrap());
 static RE_H2_INHERIT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"^:\s*(.+?)(?:\s+@|\s*"|\s*$)"#).unwrap());
-static RE_MODEL_ATTR: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"@([\w]+)(?:\(([^)]*)\))?").unwrap());
-/// Backticks wrapping an attribute on a heading (e.g. `` `@ledger` ``). Authors
-/// use them so the attribute renders as code in Markdown; they carry no M3L
-/// meaning. Stripped so the bare and backtick-wrapped forms parse identically.
-static RE_BACKTICK_ATTR: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"`(@[\w]+(?:\([^)]*\))?)`").unwrap());
+static RE_MODEL_ATTR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@([\w]+)").unwrap());
 
 /// Tokenize M3L markdown content into a sequence of tokens.
 pub fn lex(content: &str, _file: &str) -> Vec<Token> {
@@ -366,20 +360,71 @@ pub fn lex(content: &str, _file: &str) -> Vec<Token> {
     tokens
 }
 
+/// Where an attribute stands in a header line: `@name`, or `@name(args)` up to the parenthesis that closes it.
+struct AttributeSpan<'a> {
+    start: usize,
+    end: usize,
+    name: &'a str,
+    args: &'a str,
+}
+
+/// The attributes written in `text`, in order. The arguments run to the parenthesis that balances the opening one,
+/// quoted text aside — an expression holds parentheses of its own (`@check("(a + b) > 0")`), as on a field line.
+fn attribute_spans(text: &str) -> Vec<AttributeSpan<'_>> {
+    let mut spans = Vec::new();
+    let mut pos = 0;
+    while let Some(caps) = RE_MODEL_ATTR.captures_at(text, pos) {
+        let (whole, name) = (caps.get(0).unwrap(), caps.get(1).unwrap());
+        let mut end = whole.end();
+        let mut args = "";
+        if text.as_bytes().get(end) == Some(&b'(') {
+            if let Ok(close) = usize::try_from(find_balanced_paren(text, end)) {
+                args = &text[end + 1..close];
+                end = close + 1;
+            }
+        }
+        spans.push(AttributeSpan {
+            start: whole.start(),
+            end,
+            name: name.as_str(),
+            args,
+        });
+        pos = end;
+    }
+    spans
+}
+
+/// `text` without the backticks around an attribute (`` `@ledger` `` → `@ledger`). Authors write them so the
+/// attribute renders as code in Markdown; they carry no meaning, so both forms parse identically.
+fn without_attribute_backticks(text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut pos = 0;
+    for span in attribute_spans(text) {
+        let wrapped = text[pos..span.start].ends_with('`') && text[span.end..].starts_with('`');
+        if wrapped {
+            result.push_str(&text[pos..span.start - 1]);
+            result.push_str(&text[span.start..span.end]);
+            pos = span.end + 1;
+        }
+    }
+    result.push_str(&text[pos..]);
+    result
+}
+
 /// The attributes written on a header line (`@name` or `@name(args)`), in order.
 fn header_attributes(text: &str) -> Vec<RawAttribute> {
-    RE_MODEL_ATTR
-        .captures_iter(text)
-        .map(|caps| {
-            let args_str = caps.get(2).map(|m| m.as_str().to_string());
-            let (args, args_quoted) = match args_str {
-                Some(s) if !s.is_empty() => {
-                    parse_attr_args_string_with_origin(&s).into_iter().unzip()
-                }
-                _ => (Vec::new(), Vec::new()),
+    attribute_spans(text)
+        .into_iter()
+        .map(|span| {
+            let (args, args_quoted) = if span.args.is_empty() {
+                (Vec::new(), Vec::new())
+            } else {
+                parse_attr_args_string_with_origin(span.args)
+                    .into_iter()
+                    .unzip()
             };
             RawAttribute {
-                name: caps[1].to_string(),
+                name: span.name.to_string(),
                 args,
                 args_quoted,
                 cascade: None,
@@ -465,7 +510,7 @@ fn tokenize_h2(content: &str, raw: &str, line: usize) -> Token {
     // Normalize backtick-wrapped attributes (`` `@ledger` `` → `@ledger`) so the
     // Markdown-prettified form parses like the bare form instead of being folded
     // into the model name by the fallback branch.
-    let normalized = RE_BACKTICK_ATTR.replace_all(content, "$1");
+    let normalized = without_attribute_backticks(content);
     // The description string and the header comment are not part of the definition; taken off
     // here, they cannot be read as a name, a parent or an attribute by any branch below.
     let HeaderParts {
@@ -515,7 +560,10 @@ fn tokenize_h2(content: &str, raw: &str, line: usize) -> Token {
             // Only a model (an aspect and a subtype included) and a view header take attributes
             // (§10.3.2). Elsewhere they were dropped without a word; they are kept as written for
             // the resolver to name.
-            let written: Vec<&str> = RE_MODEL_ATTR.find_iter(rest).map(|m| m.as_str()).collect();
+            let written: Vec<&str> = attribute_spans(rest)
+                .iter()
+                .map(|a| &rest[a.start..a.end])
+                .collect();
             data.unread_attributes = (!written.is_empty()).then(|| written.join(" "));
         }
         // Whatever is left once the parents and the attributes are taken has no place in the header.
@@ -624,10 +672,13 @@ fn tokenize_h2(content: &str, raw: &str, line: usize) -> Token {
 
 /// The words of `text` that are not attributes, or `None` when there are none.
 fn unread_words(text: &str) -> Option<String> {
-    let words: Vec<&str> = RE_MODEL_ATTR
-        .split(text)
-        .flat_map(str::split_whitespace)
-        .collect();
+    let mut words: Vec<&str> = Vec::new();
+    let mut pos = 0;
+    for span in attribute_spans(text) {
+        words.extend(text[pos..span.start].split_whitespace());
+        pos = span.end;
+    }
+    words.extend(text[pos..].split_whitespace());
     (!words.is_empty()).then(|| words.join(" "))
 }
 

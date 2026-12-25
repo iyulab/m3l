@@ -1,5 +1,5 @@
-//! Expressions in the three portable contexts (specification §10.7) — `@computed`, a rollup's `where:`
-//! and a view's `where` — are held to the portable subset: a construct outside it is `M3L-W011`, a
+//! Expressions in the portable contexts (specification §10.7) — `@computed`, a rollup's `where:`, a view's `where`
+//! and `@check` — are held to the portable subset: a construct outside it is `M3L-W011`, a
 //! warning that names the construct. `@computed_raw` and a view whose source is a SQL code block are
 //! platform-specific by declaration and are not checked.
 
@@ -327,5 +327,31 @@ fn the_same_platform_twice_in_a_view_or_a_rollup_is_e026() {
             .contains("\"Summary.n\" declares @rollup where_raw"),
         "{}",
         e.message
+    );
+}
+
+#[test]
+fn a_check_is_a_portable_context_on_a_field_and_on_a_model() {
+    assert!(w011(
+        "## Period @check(\"ends_on IS NULL OR ends_on >= starts_on\", name: \"order\")\n- starts_on: date\n- ends_on: date?\n\
+         - code: string(9) @check(\"length(code) > 1 AND NOT (code LIKE 'X%')\")\n- x: integer @check(name: \"n\")\n"
+    )
+    .is_empty());
+
+    let found = w011(
+        "## Timed ::interface\n- a: integer @check(\"len(a) > 0\")\n\n\
+         ## Period : Timed @check(\"[a] > 0\")\n- b: integer @check(\"b::text = 'x'\") @check(\"isnull(b, 0) = 0\", name: \"n\")\n",
+    );
+    let told: Vec<&str> = found.iter().map(|w| w.message.as_str()).collect();
+    // The interface's once, though Period carries it too; both rules of one line.
+    assert_eq!(found.len(), 4, "{told:?}");
+    assert!(told[0].starts_with("\"Timed.a\" @check \"len(a) > 0\""));
+    assert!(told
+        .iter()
+        .any(|m| m.starts_with("\"Period\" @check \"[a] > 0\"")));
+    // There is no platform-specific check to point at.
+    assert!(
+        told.iter().all(|m| !m.contains("@computed_raw")),
+        "{told:?}"
     );
 }

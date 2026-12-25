@@ -203,7 +203,7 @@ pub fn validate(ast: &M3lAst, options: &ValidateOptions) -> ValidateResult {
 
     // M3L-W011: An expression outside the portable subset (§10.7). Interfaces first, for the same reason
     // as row versions: a computed field an interface declares is reported once, where it is written.
-    let mut reported_expressions: HashSet<(String, usize)> = HashSet::new();
+    let mut reported_expressions: HashSet<(String, usize, String)> = HashSet::new();
     for model in ast.interfaces.iter().chain(all_models.iter().copied()) {
         validate_portable_expressions(model, &model_map, &mut reported_expressions, &mut warnings);
     }
@@ -1307,13 +1307,13 @@ fn is_text_field(field: &FieldNode) -> bool {
     )
 }
 
-/// M3L-W011 — an expression in a portable context (`@computed`, a rollup's `where:`, a view's `where`, an index's `where:`)
-/// uses something outside the subset §10.7 defines. A warning: the model still builds, and an expression
+/// M3L-W011 — an expression in a portable context (`@computed`, a rollup's `where:`, a view's `where`, an index's `where:`,
+/// `@check`) uses something outside the subset §10.7 defines. A warning: the model still builds, and an expression
 /// meant for one platform says so with `@computed_raw`.
 fn validate_portable_expressions(
     model: &ModelNode,
     model_map: &Models<'_>,
-    reported: &mut HashSet<(String, usize)>,
+    reported: &mut HashSet<(String, usize, String)>,
     warnings: &mut Vec<Diagnostic>,
 ) {
     let text_in = |owner: Option<&ModelNode>, name: &str| {
@@ -1324,9 +1324,17 @@ fn validate_portable_expressions(
                     context: &str,
                     expression: &str,
                     constructs: Vec<String>| {
-        if constructs.is_empty() || !reported.insert((file.to_string(), line)) {
+        if constructs.is_empty()
+            || !reported.insert((file.to_string(), line, expression.to_string()))
+        {
             return;
         }
+        // A check has no platform-specific form to point at (§10.8.1).
+        let raw = if context.ends_with("@check") {
+            ""
+        } else {
+            ", or declare it platform-specific with @computed_raw"
+        };
         warnings.push(Diagnostic {
             code: "M3L-W011".into(),
             severity: DiagnosticSeverity::Warning,
@@ -1334,7 +1342,7 @@ fn validate_portable_expressions(
             line,
             col: 1,
             message: format!(
-                "{context} \"{expression}\" is not a portable expression (§10.7): {} — write it in the portable subset, or declare it platform-specific with @computed_raw",
+                "{context} \"{expression}\" is not a portable expression (§10.7): {} — write it in the portable subset{raw}",
                 constructs.join(", ")
             ),
         });
@@ -1360,6 +1368,38 @@ fn validate_portable_expressions(
             expression,
             constructs,
         );
+    }
+
+    // A `@check` (§10.8.1), on a field or on the model, reads the stored fields of its own row, by name.
+    let on_model = (model.name.clone(), &model.loc, model.attributes.as_slice());
+    let on_fields = model.fields.iter().map(|f| {
+        (
+            format!("{}.{}", model.name, f.name),
+            &f.loc,
+            f.attributes.as_slice(),
+        )
+    });
+    for (owner, loc, attributes) in on_fields.chain([on_model]) {
+        for attribute in attributes.iter().filter(|a| a.name == "check") {
+            let Some(AttrArgValue::String(expression)) =
+                attribute.args.as_ref().and_then(|args| args.first())
+            else {
+                continue;
+            };
+            if expression.trim_start().starts_with("name:") {
+                continue; // a name and no expression
+            }
+            let constructs = crate::expressions::non_portable_constructs(expression, &|name| {
+                text_in(Some(model), name)
+            });
+            warn(
+                &loc.file,
+                loc.line,
+                &format!("\"{owner}\" @check"),
+                expression,
+                constructs,
+            );
+        }
     }
 
     // A view whose source is a SQL code block (§4.7.8) is platform SQL as a whole — its fields compute over

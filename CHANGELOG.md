@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`@check` has a meaning** (§10.8.1), where it was only listed: a condition in the portable subset (§10.7) over the row's
+  stored fields, that holds when it reads a `NULL`, one or several per field or model. An expression outside the subset is
+  reported as `M3L-W011`, like the other expressions.
+
+### Changed
+
+- `M3L-W011` is reported once per expression; it was once per line, so a second one on the same line showed up only after
+  the first was fixed.
+
 ### Fixed
 
 - **An attribute on a header reads its arguments to the parenthesis that closes them**, as one on a field line does.

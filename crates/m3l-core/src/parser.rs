@@ -75,6 +75,7 @@ struct ParserState {
     current_attr_def: Option<AttrDef>,
     source_directives_done: bool,
     imports: Vec<ImportDecl>,
+    unclosed_comment: Option<usize>,
 }
 
 /// Parse M3L content string into a ParsedFile AST.
@@ -109,6 +110,7 @@ pub fn parse_tokens(tokens: &[Token], file: &str) -> ParsedFile {
         current_attr_def: None,
         source_directives_done: false,
         imports: Vec::new(),
+        unclosed_comment: None,
     };
 
     for token in tokens {
@@ -133,6 +135,7 @@ pub fn parse_tokens(tokens: &[Token], file: &str) -> ParsedFile {
         extend_kind_args: state.extend_kind_args,
         unread_field_text: state.unread_field_text,
         unread_header_text: state.unread_header_text,
+        unclosed_comment: state.unclosed_comment,
     }
 }
 
@@ -182,7 +185,8 @@ fn process_token(token: &Token, state: &mut ParserState) {
         TokenType::NestedItem => handle_nested_item(token, state),
         TokenType::Blockquote => handle_blockquote(token, state),
         TokenType::Text => handle_text(token, state),
-        TokenType::HorizontalRule | TokenType::Blank => {}
+        TokenType::UnclosedComment => state.unclosed_comment = Some(token.line),
+        TokenType::HorizontalRule | TokenType::Blank | TokenType::Comment => {}
     }
 }
 

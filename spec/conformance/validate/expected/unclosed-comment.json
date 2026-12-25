@@ -1,0 +1,9 @@
+{
+  "diagnostics": [
+    {
+      "code": "M3L-E038",
+      "line": 6,
+      "severity": "error"
+    }
+  ]
+}

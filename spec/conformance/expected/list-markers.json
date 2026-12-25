@@ -1,0 +1,226 @@
+{
+  "parserVersion": "0.30.0",
+  "astVersion": "1.0",
+  "project": {
+    "name": "demo"
+  },
+  "sources": [
+    "spec/conformance/inputs/list-markers.m3l.md"
+  ],
+  "models": [
+    {
+      "name": "Order",
+      "qualifiedName": "demo.Order",
+      "type": "model",
+      "source": "spec/conformance/inputs/list-markers.m3l.md",
+      "namespace": "demo",
+      "line": 3,
+      "inherits": [],
+      "attributes": [],
+      "fields": [
+        {
+          "name": "id",
+          "type": "identifier",
+          "nullable": false,
+          "array": false,
+          "arrayItemNullable": false,
+          "kind": "stored",
+          "attributes": [
+            {
+              "name": "pk",
+              "isStandard": true
+            }
+          ],
+          "loc": {
+            "file": "spec/conformance/inputs/list-markers.m3l.md",
+            "line": 4,
+            "col": 1
+          }
+        },
+        {
+          "name": "customer_id",
+          "type": "identifier",
+          "nullable": false,
+          "array": false,
+          "arrayItemNullable": false,
+          "kind": "stored",
+          "attributes": [
+            {
+              "name": "reference",
+              "args": [
+                "Customer"
+              ],
+              "isStandard": true
+            }
+          ],
+          "referenceQualifiedName": "demo.Customer",
+          "loc": {
+            "file": "spec/conformance/inputs/list-markers.m3l.md",
+            "line": 5,
+            "col": 1
+          }
+        },
+        {
+          "name": "total",
+          "type": "decimal",
+          "params": [
+            12.0,
+            2.0
+          ],
+          "nullable": false,
+          "array": false,
+          "arrayItemNullable": false,
+          "kind": "stored",
+          "attributes": [],
+          "loc": {
+            "file": "spec/conformance/inputs/list-markers.m3l.md",
+            "line": 6,
+            "col": 1
+          }
+        },
+        {
+          "name": "address",
+          "type": "object",
+          "nullable": false,
+          "array": false,
+          "arrayItemNullable": false,
+          "kind": "stored",
+          "attributes": [],
+          "fields": [
+            {
+              "name": "city",
+              "type": "string",
+              "nullable": false,
+              "array": false,
+              "arrayItemNullable": false,
+              "kind": "stored",
+              "attributes": [],
+              "loc": {
+                "file": "spec/conformance/inputs/list-markers.m3l.md",
+                "line": 8,
+                "col": 1
+              }
+            },
+            {
+              "name": "zip",
+              "type": "string",
+              "nullable": false,
+              "array": false,
+              "arrayItemNullable": false,
+              "kind": "stored",
+              "attributes": [],
+              "loc": {
+                "file": "spec/conformance/inputs/list-markers.m3l.md",
+                "line": 9,
+                "col": 1
+              }
+            }
+          ],
+          "loc": {
+            "file": "spec/conformance/inputs/list-markers.m3l.md",
+            "line": 7,
+            "col": 1
+          }
+        }
+      ],
+      "sections": {
+        "indexes": [],
+        "relations": [],
+        "behaviors": [],
+        "metadata": {}
+      },
+      "loc": {
+        "file": "spec/conformance/inputs/list-markers.m3l.md",
+        "line": 3,
+        "col": 1
+      }
+    },
+    {
+      "name": "Customer",
+      "qualifiedName": "demo.Customer",
+      "type": "model",
+      "source": "spec/conformance/inputs/list-markers.m3l.md",
+      "namespace": "demo",
+      "line": 13,
+      "inherits": [],
+      "attributes": [],
+      "fields": [
+        {
+          "name": "id",
+          "type": "identifier",
+          "nullable": false,
+          "array": false,
+          "arrayItemNullable": false,
+          "kind": "stored",
+          "attributes": [
+            {
+              "name": "pk",
+              "isStandard": true
+            }
+          ],
+          "loc": {
+            "file": "spec/conformance/inputs/list-markers.m3l.md",
+            "line": 14,
+            "col": 1
+          }
+        }
+      ],
+      "sections": {
+        "indexes": [],
+        "relations": [
+          {
+            "direction": "from",
+            "from": "customer_id",
+            "loc": {
+              "col": 1,
+              "file": "spec/conformance/inputs/list-markers.m3l.md",
+              "line": 17
+            },
+            "name": "orders",
+            "raw": "<orders",
+            "target": "Order"
+          }
+        ],
+        "behaviors": [],
+        "metadata": {}
+      },
+      "loc": {
+        "file": "spec/conformance/inputs/list-markers.m3l.md",
+        "line": 13,
+        "col": 1
+      }
+    }
+  ],
+  "enums": [
+    {
+      "name": "Color",
+      "qualifiedName": "demo.Color",
+      "type": "enum",
+      "source": "spec/conformance/inputs/list-markers.m3l.md",
+      "namespace": "demo",
+      "line": 22,
+      "inherits": [],
+      "values": [
+        {
+          "name": "red",
+          "description": "Red"
+        },
+        {
+          "name": "blue",
+          "description": "Blue"
+        }
+      ],
+      "loc": {
+        "file": "spec/conformance/inputs/list-markers.m3l.md",
+        "line": 22,
+        "col": 1
+      }
+    }
+  ],
+  "interfaces": [],
+  "views": [],
+  "flows": [],
+  "attributeRegistry": [],
+  "errors": [],
+  "warnings": []
+}

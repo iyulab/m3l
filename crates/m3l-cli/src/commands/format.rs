@@ -29,7 +29,36 @@ pub fn run_format(input_path: &Path) -> Result<String, String> {
             lines.join("\n")
         ));
     }
+    let hidden = hidden_comments(input_path)?;
+    if !hidden.is_empty() {
+        return Err(format!(
+            "Not formatted: the formatter writes the document back from what was read, and a hidden comment \
+             (`<!-- … -->`) is not. Remove these first, or keep them as `>` descriptions:\n{}",
+            hidden.join("\n")
+        ));
+    }
     Ok(format_ast(&ast))
+}
+
+/// Where the source holds hidden comments. The AST does not carry them (§4.2.5), so formatting would delete them.
+fn hidden_comments(input_path: &Path) -> Result<Vec<String>, String> {
+    let input = crate::reader::read_project(input_path)?;
+    Ok(input
+        .files
+        .iter()
+        .flat_map(|f| {
+            m3l_core::lex(&f.content, &f.path)
+                .into_iter()
+                .filter(|t| {
+                    matches!(
+                        t.token_type,
+                        m3l_core::TokenType::Comment | m3l_core::TokenType::UnclosedComment
+                    )
+                })
+                .map(|t| format!("  {}:{}", f.path, t.line))
+                .collect::<Vec<_>>()
+        })
+        .collect())
 }
 
 /// Diagnostics that mean the source holds text the AST does not carry: text no syntax read
@@ -390,22 +419,9 @@ fn format_sections(lines: &mut Vec<String>, sections: &m3l_core::Sections) {
     if !relations.is_empty() {
         push_section_heading(lines, "Relations");
         for item in relations {
-            // The notation is parsed back out of `raw`; only keys a sub-item set are written.
-            lines.push(format!("- {}", raw_of(item).unwrap_or_default()));
-            push_sub_items(
-                lines,
-                item,
-                &[
-                    "raw",
-                    "direction",
-                    "name",
-                    "target",
-                    "cardinality",
-                    "from",
-                    "type",
-                    "args",
-                ],
-            );
+            let raw = raw_of(item).unwrap_or_default();
+            lines.push(format!("- {raw}"));
+            push_relation_sub_items(lines, item, raw);
         }
     }
 
@@ -481,6 +497,41 @@ fn index_head(item: &Value) -> String {
         head.push_str(&format!(": @{attr}({})", args.join(", ")));
     }
     head
+}
+
+/// The sub-items of a relationship entry. The notation is read back out of its line, so only what that line alone does
+/// not say is written: `- <orders` with `- target: Order.customer_id` below it holds a target the line does not.
+fn push_relation_sub_items(lines: &mut Vec<String>, item: &Value, raw: &str) {
+    const NOTATION: [&str; 6] = ["direction", "name", "target", "from", "cardinality", "type"];
+    let alone = m3l_core::parse_string(&format!("## R\n### Relations\n- {raw}\n"), "");
+    let line = alone
+        .models
+        .first()
+        .and_then(|m| m.sections.relations.first());
+    let differs = |key: &str| item.get(key) != line.and_then(|l| l.get(key));
+
+    let text = |key: &str| item.get(key).and_then(Value::as_str);
+    // A reverse entry's key inside the target is written with it, as `Model.key`.
+    let joined = match (text("direction"), text("target"), text("from")) {
+        (Some("from"), Some(target), Some(from)) if differs("target") || differs("from") => {
+            Some(format!("{target}.{from}"))
+        }
+        _ => None,
+    };
+    if let Some(target) = &joined {
+        lines.push(format!("  - target: {target}"));
+    }
+    for key in NOTATION {
+        if joined.is_some() && (key == "target" || key == "from") {
+            continue;
+        }
+        if let Some(value) = item.get(key).filter(|_| differs(key)) {
+            lines.push(format!("  - {key}: {}", nested_value(value)));
+        }
+    }
+    let mut elsewhere = vec!["raw", "args"];
+    elsewhere.extend(NOTATION);
+    push_sub_items(lines, item, &elsewhere);
 }
 
 /// Every key the head line does not account for, as a `  - key: value` sub-item.
@@ -1397,6 +1448,40 @@ mod lossless {
             formatted.contains("- note: string(10) @renamed_from(memo)"),
             "{formatted}"
         );
+    }
+
+    /// Every way an entry's facts are split between its line and its sub-items.
+    #[test]
+    fn relationship_sub_items_round_trip_without_loss() {
+        for entry in [
+            "- <orders\n  - target: Order.customer_id\n",
+            "- <orders\n  - target: Order\n",
+            "- <- Order via customer_id\n",
+            "- >parent\n  - target: Customer\n  - from: parent_id\n",
+            "- >parent\n  - note: kept\n",
+        ] {
+            let src = format!(
+                "# Namespace: shop\n\n## Order\n- id: identifier @pk\n- customer_id: identifier @reference(Customer)\n\n\
+                 ## Customer\n- id: identifier @pk\n- parent_id: identifier? @reference(Customer)\n\n### Relations\n{entry}"
+            );
+            let losses = round_trip_losses(&src);
+            assert!(losses.is_empty(), "{entry}{losses:#?}");
+        }
+    }
+
+    #[test]
+    fn a_document_with_a_hidden_comment_is_refused_rather_than_losing_it() {
+        let path = std::env::temp_dir().join(format!("m3l-format-{}.m3l.md", std::process::id()));
+        std::fs::write(
+            &path,
+            "# Namespace: shop\n\n<!-- keep me -->\n## Order\n- id: identifier @pk\n",
+        )
+        .unwrap();
+        let result = super::run_format(&path);
+        std::fs::remove_file(&path).unwrap();
+        let message = result.unwrap_err();
+        assert!(message.contains("hidden comment"), "{message}");
+        assert!(message.contains(".m3l.md:3"), "{message}");
     }
 
     #[test]

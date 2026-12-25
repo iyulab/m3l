@@ -223,6 +223,18 @@
       "input_dir": "inputs/import-alias",
       "expected": "expected/import-alias.json",
       "category": "multi"
+    },
+    {
+      "name": "hidden-comments",
+      "input": "inputs/hidden-comments.m3l.md",
+      "expected": "expected/hidden-comments.json",
+      "category": "unit"
+    },
+    {
+      "name": "list-markers",
+      "input": "inputs/list-markers.m3l.md",
+      "expected": "expected/list-markers.json",
+      "category": "unit"
     }
   ]
 }

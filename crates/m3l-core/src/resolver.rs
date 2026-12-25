@@ -75,6 +75,7 @@ pub fn resolve_with(
     let mut sources: Vec<String> = Vec::new();
 
     check_prefix_headers(files, &mut errors);
+    check_unclosed_comments(files, &mut errors);
     let (aliases, imports) = file_imports(files, PathFrame::of(&options), &mut errors);
     let aliases = Rc::new(aliases);
     check_extend_kind_args(files, &mut errors);
@@ -491,6 +492,26 @@ fn check_prefix_headers(files: &[ParsedFile], errors: &mut Vec<Diagnostic>) {
                 line: header.line,
                 col: 1,
                 message,
+            });
+        }
+    }
+}
+
+/// `M3L-E038`: a hidden comment that never closes takes the rest of the file with it — every declaration below it is
+/// gone from the model, as it is from the rendered page.
+fn check_unclosed_comments(files: &[ParsedFile], errors: &mut Vec<Diagnostic>) {
+    for file in files {
+        if let Some(line) = file.unclosed_comment {
+            errors.push(Diagnostic {
+                code: "M3L-E038".to_string(),
+                severity: DiagnosticSeverity::Error,
+                file: file.source.clone(),
+                line,
+                col: 1,
+                message:
+                    "The comment opened here is never closed — everything below it is hidden. \
+                          End it with \"-->\""
+                        .to_string(),
             });
         }
     }

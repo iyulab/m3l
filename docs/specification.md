@@ -139,6 +139,8 @@ M3L files serve dual purposes: machine-parseable schema definitions and human-re
 4. **Graceful Density**: Single lines should remain readable without horizontal scrolling on typical screen widths (~100 characters)
 5. **Standard Elements Only**: M3L uses only standard markdown elements (headers, lists, blockquotes, inline code, fenced code blocks, horizontal rules, HTML comments). No extended markdown syntax (footnotes, definition lists, task lists) is required.
 
+A list item starts with `-`, `*` or `+`, as in Markdown; the three mean the same. This document writes `-`.
+
 #### 1.5.1 Markdown-Safe Characters
 
 The following table shows M3L special characters and their markdown safety status:
@@ -1635,12 +1637,26 @@ Not intended for end-user documentation. Use sparingly for technical notes that 
 
 #### 4.2.5 Hidden Comments `<!-- -->` — Development Notes
 
-Completely hidden in rendered output. Use for TODOs, temporary notes, and parser directives:
+Completely hidden in rendered output, and from the model. Use for TODOs and temporary notes:
 
 ```markdown
 <!-- TODO: Migrate to composite key after v2.0 release -->
 <!-- This model is deprecated, see UserV2 -->
 ```
+
+A comment is a block, as it is in Markdown: it starts on a line that opens with `<!--` and ends with the line that holds
+`-->`, that line included. Nothing in between is read, whatever it looks like — a field, a header, a whole model:
+
+```markdown
+## User
+- name: string(100)
+<!--
+- legacy_code: string(20)
+-->
+```
+
+A comment that never closes hides the rest of the file and is reported (`M3L-E038`). `<!--` later on a line, after other
+text, does not start one.
 
 #### 4.2.6 Field-level Blockquote Descriptions
 
@@ -3285,6 +3301,7 @@ Conforming parsers should use these error codes for consistent diagnostics.
 | `M3L-E035` | Field `{field}` in `{model}`: the key's target `{target}` names no model | A `@reference(Model)` or `@fk(Model.field)` names no model, view or flow of the files read (§2.1.3) — the key's counterpart of `M3L-E004` (a view source), `M3L-E007` (a parent) and `M3L-E011` (an extend target). A target that fits more than one is `M3L-E008`; one with a scheme (`external://…`, §5.2) is not judged. At the field's line, once where a copied field was written |
 | `M3L-E036` | View `{view}` field `{field}`: `@from({target})` reads a left_join, so the field must be nullable | A view field projects a column of a relation its source joins with `left_join:` (§4.7.1) and is declared without `?` — where the join finds no row the column is null. At the field's line |
 | `M3L-E037` | `{model}` declares a writesequence beside another engine-set field ({fields}) | A model has a `writesequence` field (§10.4.1) and a second one, or a `rowversion` beside it, counting fields it inherits. Reported at the second engine-set field |
+| `M3L-E038` | The comment opened here is never closed — everything below it is hidden | A hidden comment (§4.2.5) has no `-->`. Reported at the line that opens it |
 
 #### 10.5.2 Warnings
 

@@ -90,6 +90,12 @@
       "input": "validate/inputs/view-left-join.m3l.md",
       "expected": "validate/expected/view-left-join.json",
       "strict": false
+    },
+    {
+      "name": "unclosed-comment",
+      "input": "validate/inputs/unclosed-comment.m3l.md",
+      "expected": "validate/expected/unclosed-comment.json",
+      "strict": false
     }
   ]
 }

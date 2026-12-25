@@ -9,12 +9,16 @@ use crate::types::*;
 static RE_H1: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^# (.+)$").unwrap());
 static RE_H2: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^## (.+)$").unwrap());
 static RE_H3: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^### (.+)$").unwrap());
-static RE_HR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^-{3,}$").unwrap());
+// A thematic break: three or more of one of `-`, `*`, `_`, with nothing but blanks between them. Asked before the list
+// item, because `* * *` would read as one.
+static RE_HR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:-(?:[ \t]*-){2,}|\*(?:[ \t]*\*){2,}|_(?:[ \t]*_){2,})$").unwrap()
+});
 static RE_BLOCKQUOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\s*)> (.+)$").unwrap());
-// A list marker is `-` and then one or more spaces or tabs (Markdown allows `-   field`); what follows starts at the
-// first non-blank character, so the field name never carries the marker's padding.
+// A list marker is `-`, `*` or `+` and then one or more spaces or tabs (Markdown allows `-   field`); what follows
+// starts at the first non-blank character, so the field name never carries the marker's padding.
 static RE_LIST_ITEM: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(\s*)-[ \t]+(\S.*)$").unwrap());
+    LazyLock::new(|| Regex::new(r"^(\s*)([-*+])[ \t]+(\S.*)$").unwrap());
 static RE_BLANK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*$").unwrap());
 
 // H2 sub-patterns
@@ -133,12 +137,37 @@ pub fn lex(content: &str, _file: &str) -> Vec<Token> {
                     });
                     break;
                 }
-                if *tt != TokenType::Blank {
+                if *tt != TokenType::Blank && *tt != TokenType::Comment {
                     break;
                 }
             }
 
             i += 1;
+            continue;
+        }
+
+        // Hidden comment (§4.2.5) — an HTML block of its own in Markdown: from the line that opens with `<!--` to the
+        // line that holds `-->`, whatever the lines between look like. The rest of the closing line belongs to it.
+        if trimmed_for_fence.starts_with("<!--") {
+            let mut last = i;
+            // From the third character, so that `<!-->` closes itself, as it does in Markdown.
+            let mut closed = trimmed_for_fence[2..].contains("-->");
+            while !closed && last + 1 < total {
+                last += 1;
+                closed = lines[last].contains("-->");
+            }
+            tokens.push(Token {
+                token_type: if closed {
+                    TokenType::Comment
+                } else {
+                    TokenType::UnclosedComment
+                },
+                raw: raw.to_string(),
+                line: line_num,
+                indent: 0,
+                data: TokenData::default(),
+            });
+            i = last + 1;
             continue;
         }
 
@@ -243,7 +272,10 @@ pub fn lex(content: &str, _file: &str) -> Vec<Token> {
                         });
                         break;
                     }
-                    if *tt != TokenType::Blank && *tt != TokenType::Blockquote {
+                    if !matches!(
+                        *tt,
+                        TokenType::Blank | TokenType::Comment | TokenType::Blockquote
+                    ) {
                         break;
                     }
                 }
@@ -270,12 +302,14 @@ pub fn lex(content: &str, _file: &str) -> Vec<Token> {
         // List item
         if let Some(caps) = RE_LIST_ITEM.captures(raw) {
             let indent = caps[1].len();
-            let item_content = &caps[2];
+            let item_content = &caps[3];
+            // One marker from here on: what reads or keeps the item's line sees `-`, whichever was written.
+            let raw = format!("{}-{}", &caps[1], &raw[indent + caps[2].len()..]);
 
             if indent >= 2 {
                 tokens.push(Token {
                     token_type: TokenType::NestedItem,
-                    raw: raw.to_string(),
+                    raw,
                     line: line_num,
                     indent,
                     data: parse_nested_item(item_content),
@@ -283,7 +317,7 @@ pub fn lex(content: &str, _file: &str) -> Vec<Token> {
             } else {
                 tokens.push(Token {
                     token_type: TokenType::Field,
-                    raw: raw.to_string(),
+                    raw,
                     line: line_num,
                     indent: 0,
                     data: parse_field_line(item_content),

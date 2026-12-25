@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A hidden comment (`<!-- … -->`) is not read any more** (§4.2.5). Fields and models inside a comment of several lines became
+  part of the model, and a one-line comment below a model's header became its description. A comment now runs from the line
+  that opens with `<!--` to the line that holds `-->`, as in Markdown. **If a model you parse holds such a comment, elements
+  that were only in it leave the model.** A comment that never closes hides the rest of the file and is reported (`M3L-E038`).
+- **`* field: type` and `+ field: type` are fields**, like `- field: type`. They were dropped without a diagnostic. `* * *`,
+  `***` and `___` are horizontal rules, like `---`; so is `- - -`.
+- `m3l format` keeps the `- target: …` line below a relationship entry; it was deleted.
+- `m3l format` refuses a document that holds a hidden comment, naming its lines, instead of deleting the comment.
+
 ## [0.30.0] - 2026-12-12
 
 ### Added

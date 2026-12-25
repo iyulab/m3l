@@ -33,6 +33,10 @@ pub enum TokenType {
     Blockquote,
     HorizontalRule,
     Blank,
+    /// A hidden comment (`<!-- … -->`), all of its lines (§4.2.5).
+    Comment,
+    /// A hidden comment that never closes: it runs to the end of the file.
+    UnclosedComment,
     Text,
 }
 
@@ -740,6 +744,8 @@ pub struct ParsedFile {
     pub unread_field_text: Vec<UnreadFieldText>,
     /// Header text no syntax read — see [`UnreadHeaderText`].
     pub unread_header_text: Vec<UnreadHeaderText>,
+    /// The line of a hidden comment that never closes (`M3L-E038`); there is at most one, as it takes the rest of the file.
+    pub unclosed_comment: Option<usize>,
 }
 
 /// Final AST — top-level JSON output.

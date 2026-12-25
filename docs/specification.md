@@ -1655,6 +1655,9 @@ A comment is a block, as it is in Markdown: it starts on a line that opens with 
 -->
 ```
 
+An indented comment under a list item also runs to its `-->`. A Markdown renderer ends it earlier, at the first line that is
+not indented, and shows what follows — so write the comment without indentation, or indent every line of it.
+
 A comment that never closes hides the rest of the file and is reported (`M3L-E038`). `<!--` later on a line, after other
 text, does not start one.
 

@@ -1453,6 +1453,10 @@ With descriptive comment:
 - name: string(200)
 ```
 
+Inheritance brings the parent's **fields**, with the attributes written on them. What the parent declares about itself — the
+attributes of its header, a model-level `@unique(a, b)` or `@index(…)`, its sections — stays the parent's: a child that needs
+the same declares it.
+
 #### 3.4.4 Multiple Inheritance
 
 Models can inherit from multiple interfaces. All referenced interfaces must be defined elsewhere in the document or imported:
@@ -3542,7 +3546,8 @@ The following catalog lists all standard `@` attributes defined by M3L. Parsers 
   read the others too: the place says what the rule is about, not what it may read. It has no platform-specific form.
 - A condition that is neither true nor false because it reads a `NULL` holds: in the example, a period with no `ends_on`.
 - `name:` is the constraint's name. Without one the implementation derives it.
-- An element may carry several. A rule on an interface's field belongs to every model that takes the field.
+- An element may carry several. A rule on a field belongs to every model that inherits the field; a rule on a
+  model's header, to that model alone (§3.4.3).
 - The database asks the condition when a row is written and not again, so one that changes while the row does not
   (`today()`, `now()`) is no rule it can hold. An implementation refuses a condition it cannot make a constraint of, rather
   than leaving the rule out.

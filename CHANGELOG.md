@@ -10,10 +10,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **`@check` has a meaning** (§10.8.1), where it was only listed: a condition in the portable subset (§10.7) over the row's
   stored fields, that holds when it reads a `NULL`, one or several per field or model. An expression outside the subset is
-  reported as `M3L-W011`, like the other expressions.
+  reported as `M3L-W011`, like the other expressions. `- @check(…)` on a line of its own among the fields is the same rule
+  as on the model's header; it was kept in the AST as an unnamed section that nothing reads.
+- **`M3L-W013`** (warning) — an interface declares an index, a unique constraint, a relationship, a `@check` or a
+  `### PrimaryKey`. An interface has no table and a model that inherits it takes only its fields, so the declaration
+  disappeared without a diagnostic. Declare it on each model that needs it.
+- `M3L-W010` reports a second attribute on a directive line: `- @unique(a) @unique(b)` declared the first and dropped the
+  second.
 
 ### Changed
 
+- A directive line the parser keeps as a section entry (`- @meta(…)`) carries its `loc`, as the other entries do.
 - `M3L-W011` is reported once per expression; it was once per line, so a second one on the same line showed up only after
   the first was fixed.
 

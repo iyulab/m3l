@@ -96,6 +96,12 @@
       "input": "validate/inputs/unclosed-comment.m3l.md",
       "expected": "validate/expected/unclosed-comment.json",
       "strict": false
+    },
+    {
+      "name": "interface-declarations",
+      "input": "validate/inputs/interface-declarations.m3l.md",
+      "expected": "validate/expected/interface-declarations.json",
+      "strict": false
     }
   ]
 }

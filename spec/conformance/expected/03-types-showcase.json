@@ -2580,6 +2580,11 @@
               "before_create",
               "generate_code"
             ],
+            "loc": {
+              "col": 1,
+              "file": "spec/conformance/inputs/03-types-showcase.m3l.md",
+              "line": 246
+            },
             "raw": "- @behavior(before_create, generate_code)"
           },
           {

@@ -1291,7 +1291,7 @@ Indexes are used to optimize query performance.
 After its columns, `@index` takes the keyword arguments `name:` (the index's name), `fulltext:` (`true` or
 `false`) and `where:` (§3.3.5); `@unique` takes `name:`, `nulls:` (§3.3.4.3) and `where:`. Each is given once. A keyword argument is never a column:
 an implementation reads the columns and the keywords apart, and a keyword the directive does not take is reported
-(`M3L-W010`).
+(`M3L-W010`). A line declares one directive; a second attribute on it is reported the same way.
 
 #### 3.3.3 Index Section (Recommended for Multiple Indexes)
 
@@ -1455,7 +1455,8 @@ With descriptive comment:
 
 Inheritance brings the parent's **fields**, with the attributes written on them. What the parent declares about itself — the
 attributes of its header, a model-level `@unique(a, b)` or `@index(…)`, its sections — stays the parent's: a child that needs
-the same declares it.
+the same declares it. An interface has no table of its own, so an index, a unique constraint, a relationship, a `@check` or
+a `### PrimaryKey` declared on one acts nowhere, and is reported (`M3L-W013`).
 
 #### 3.4.4 Multiple Inheritance
 
@@ -3323,9 +3324,10 @@ Conforming parsers should use these error codes for consistent diagnostics.
 | `M3L-W007` | Attribute `@{attr}` is declared for target `[{target}]` but used on `{subject}` | Custom registry attribute used on a field, model, or enum value that its declared `target` does not list |
 | `M3L-W008` | Attribute `@{attr}` is required but used without an explicit argument on `{subject}` | Custom registry attribute declared `required: true` was used bare (no argument) |
 | `M3L-W009` | Relationship notation `{notation}` in model `{model}` is written among the fields — it is read as a relationship, not a field, but `### Relations` is where it belongs | `>name`/`<name`/`<>name` (or an arrow spelling) written in the field list (§3.2.4) instead of `### Relations` (§3.2.3) — parsed either way, but flagged since the section is the documented home |
-| `M3L-W010` | Field `{field}` in `{model}`: `{text}` is not read — or, on a header, Header of `{element}`: `{text}` is not read | On a header: a second description string or a quote that never closes (§4.2.1), attributes on a header whose kind takes none, or words that are none of a header's parts (§10.3.2). Text left on a field line after the field syntax (§2.5.7) has read everything it reads — most often a default written after an attribute (§2.5.8). Also an attribute argument nothing reads: a rollup argument other than `where:`, `where_raw:` and the `platform:` that follows a `where_raw:` — a misspelt `where:` would otherwise leave the rollup unfiltered — a rollup `platform:` with no `where_raw:` to name, an `@computed_raw` argument beyond its expression and one `platform:` (§10.7.5), and an `@index`/`@unique` keyword argument the directive does not take (§3.3.2), or a `name:` on the directive of an `### Indexes` item, which the item's name already names (§3.3.3) |
+| `M3L-W010` | Field `{field}` in `{model}`: `{text}` is not read — or, on a header, Header of `{element}`: `{text}` is not read | On a header: a second description string or a quote that never closes (§4.2.1), attributes on a header whose kind takes none, or words that are none of a header's parts (§10.3.2). Text left on a field line after the field syntax (§2.5.7) has read everything it reads — most often a default written after an attribute (§2.5.8). Also an attribute argument nothing reads: a rollup argument other than `where:`, `where_raw:` and the `platform:` that follows a `where_raw:` — a misspelt `where:` would otherwise leave the rollup unfiltered — a rollup `platform:` with no `where_raw:` to name, an `@computed_raw` argument beyond its expression and one `platform:` (§10.7.5), and an `@index`/`@unique` keyword argument the directive does not take (§3.3.2), or a `name:` on the directive of an `### Indexes` item, which the item's name already names (§3.3.3); a second attribute on a directive line (§3.3.2), and a description on a `@check` line (§10.8.1) |
 | `M3L-W011` | `{context}` `"{expression}"` is not a portable expression (§10.7): {constructs} | An expression in a portable context — `@computed`, a rollup's `where:`, a view's `where`, an index's `where:` (§3.3.5), a `@check` (§10.8.1) — uses something outside the subset: a function not in §10.7.4, a bracketed or quoted identifier, `\|\|`, a `::` cast, a JSON operator, or `+` next to text. Each construct is named once. `@computed_raw` and a view whose source is a SQL code block (§4.7.8) are not checked |
 | `M3L-W012` | `{what}` with no platform — an implementation picks a platform expression by its platform, so this one is never chosen | A platform expression — `@computed_raw`, a rollup's `where_raw:`, a view's `- where_raw:` — written without `platform:` (§10.7.5). In a rollup the `platform:` follows the `where_raw:` it is for; one written before it names nothing |
+| `M3L-W013` | Interface `{name}` declares {declaration}, which nothing holds | A model-level `@unique`, `@index`, `@relation` or `@check`, or an entry of `### Indexes`, `### Relations` or `### PrimaryKey`, on an interface. An interface has no table, and a model that inherits it takes only its fields (§3.4.3) |
 
 ### 10.6 Import Resolution
 
@@ -3546,6 +3548,8 @@ The following catalog lists all standard `@` attributes defined by M3L. Parsers 
   read the others too: the place says what the rule is about, not what it may read. It has no platform-specific form.
 - A condition that is neither true nor false because it reads a `NULL` holds: in the example, a period with no `ends_on`.
 - `name:` is the constraint's name. Without one the implementation derives it.
+- On a line of its own among the fields, `- @check("ends_on >= starts_on", name: "period_order")` is the same rule as on the
+  model's header, as `- @unique(…)` stands for the model (§3.3.2). It has no description; `name:` says what it is.
 - An element may carry several. A rule on a field belongs to every model that inherits the field; a rule on a
   model's header, to that model alone (§3.4.3).
 - The database asks the condition when a row is written and not again, so one that changes while the row does not

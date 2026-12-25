@@ -842,6 +842,14 @@ struct IndexArgs {
 const INDEX_ARGUMENT_HINT: &str =
     "After its columns `@index` reads `name:`, `fulltext:` and `where:`, and `@unique` reads `name:`, `nulls:` and `where:` — each once.";
 
+/// The hint for a second attribute on a line that is one directive (§3.3.2).
+const SECOND_DIRECTIVE_HINT: &str =
+    "A line that starts with an attribute declares that one — write the next on a line of its own.";
+
+/// The hint for a description on a `@check` line (§10.8.1).
+const CHECK_DESCRIPTION_HINT: &str =
+    "A `@check` has no description — name the rule with `name:`, or explain it in a comment.";
+
 /// The hint for a `name:` on the directive of an `### Indexes` item (§3.3.3). The directive hint would tell the writer
 /// that `name:` is read — true of a bare directive, the opposite of what happened here.
 const LABELLED_INDEX_NAME_HINT: &str =
@@ -956,6 +964,34 @@ fn handle_directive(
     });
 
     let raw_content = token.raw.trim().to_string();
+    let mut unread_text = |text: String, hint: &'static str| {
+        unread_field_text.push(UnreadFieldText {
+            element: model.name.clone(),
+            field: format!("@{}", attr.name),
+            text,
+            hint: Some(hint),
+            line: token.line,
+            file: file.to_string(),
+        });
+    };
+    let (more, description) = crate::lexer::after_first_attribute(&raw_content);
+    for attribute in more {
+        unread_text(attribute, SECOND_DIRECTIVE_HINT);
+    }
+
+    // `@check` on a line of its own is the rule a model's header carries (§10.8.1), so it is read into the same place.
+    // An interface has no table to hold it and an `::extend` block takes fields only: there it stays an entry, which
+    // `M3L-W013` and `M3L-E015` name.
+    if attr.name == "check" && matches!(model.model_type, ModelType::Model | ModelType::View) {
+        if let Some(description) = description {
+            unread_text(description, CHECK_DESCRIPTION_HINT);
+        }
+        model
+            .attributes
+            .extend(parse_raw_attributes(&data.attributes[..1]));
+        return;
+    }
+
     let args_val = if !attr.args.is_empty() {
         Some(attr_args_to_json(&attr.args))
     } else {
@@ -1000,6 +1036,7 @@ fn handle_directive(
         if let Some(ref a) = args_val {
             entry.insert("args".into(), a.clone());
         }
+        entry.insert("loc".into(), loc);
 
         if section_name == "behaviors" {
             model

@@ -394,6 +394,33 @@ fn attribute_spans(text: &str) -> Vec<AttributeSpan<'_>> {
     spans
 }
 
+/// What a directive line (`- @unique(a, b) …`) holds after its first attribute: the attributes that follow it, as
+/// written, and the quoted description. A comment is neither.
+pub(crate) fn after_first_attribute(line: &str) -> (Vec<String>, Option<String>) {
+    let mut more = Vec::new();
+    let mut spans = attribute_spans(line).into_iter();
+    let Some(first) = spans.next() else {
+        return (more, None);
+    };
+    let is_gap = |c: char| c.is_whitespace() || c == '`';
+    let mut end = first.end;
+    for span in spans {
+        // An attribute name inside the description or a comment is text.
+        if !line[end..span.start].chars().all(is_gap) {
+            break;
+        }
+        more.push(line[span.start..span.end].to_string());
+        end = span.end;
+    }
+    let rest = line[end..].trim_start_matches(is_gap);
+    let description = rest.strip_prefix('"').map(|r| {
+        r.find('"')
+            .map_or(rest, |close| &rest[..close + 2])
+            .to_string()
+    });
+    (more, description)
+}
+
 /// `text` without the backticks around an attribute (`` `@ledger` `` → `@ledger`). Authors write them so the
 /// attribute renders as code in Markdown; they carry no meaning, so both forms parse identically.
 fn without_attribute_backticks(text: &str) -> String {

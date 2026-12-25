@@ -220,6 +220,11 @@ pub fn validate(ast: &M3lAst, options: &ValidateOptions) -> ValidateResult {
         validate_platform_named(model, &mut reported_unnamed, &mut warnings);
     }
 
+    // M3L-W013: A declaration about a table, on an interface (§3.4.3)
+    for interface in &ast.interfaces {
+        validate_interface_declarations(interface, &mut warnings);
+    }
+
     // M3L-W003: Deprecated syntax warning
     for model in &all_models {
         check_deprecated_syntax(&model.fields, &mut warnings);
@@ -1296,6 +1301,61 @@ fn validate_platform_named(
             format!("View \"{}\" declares where_raw", model.name),
             "",
         );
+    }
+}
+
+/// M3L-W013 — an interface declares something about a table: a model-level `@unique`, `@index`, `@relation` or
+/// `@check`, or an entry of `### Indexes`, `### Relations` or `### PrimaryKey`. An interface has no table and a child
+/// takes only its fields (§3.4.3), so nothing holds the declaration. On a parent *model* the same line acts, on the
+/// parent's own table. Free-form sections (`### Metadata`, `### Behaviors`) describe the interface and are left alone.
+fn validate_interface_declarations(interface: &ModelNode, warnings: &mut Vec<Diagnostic>) {
+    let sections = &interface.sections;
+    let custom = |name: &str| {
+        let entries = sections.custom.get(name).and_then(|v| v.as_array());
+        entries.into_iter().flatten()
+    };
+    let line_of = |entry: &serde_json::Value| {
+        entry
+            .get("loc")
+            .and_then(|l| l.get("line"))
+            .and_then(|l| l.as_u64())
+            .map_or(interface.loc.line, |l| l as usize)
+    };
+    let mut entries: Vec<(&str, &serde_json::Value)> = sections
+        .indexes
+        .iter()
+        .map(|e| ("index", e))
+        .chain(sections.relations.iter().map(|e| ("relation", e)))
+        .chain(custom("check").map(|e| ("check", e)))
+        // The section is one key, however many lines it takes.
+        .chain(custom("PrimaryKey").take(1).map(|e| ("primary key", e)))
+        .collect();
+    entries.sort_by_key(|(_, entry)| line_of(entry));
+
+    for (kind, entry) in entries {
+        let text = |key: &str| entry.get(key).and_then(|v| v.as_str());
+        // A directive reads as written; an entry of a section goes by its name.
+        let written = text("raw").map(|raw| raw.trim_start_matches(['-', '*', '+', ' ']));
+        let what = match written {
+            _ if kind == "primary key" => "a `### PrimaryKey`".to_string(),
+            Some(directive) if directive.starts_with('@') => format!("`{directive}`"),
+            _ => format!(
+                "the {kind} `{}`",
+                text("name").or(written).unwrap_or_default()
+            ),
+        };
+        warnings.push(Diagnostic {
+            code: "M3L-W013".into(),
+            severity: DiagnosticSeverity::Warning,
+            file: interface.loc.file.clone(),
+            line: line_of(entry),
+            col: 1,
+            message: format!(
+                "Interface \"{}\" declares {what}, which nothing holds — an interface has no table, and a model that \
+                 inherits it takes only its fields (§3.4.3). Declare it on each model that needs it",
+                interface.name
+            ),
+        });
     }
 }
 

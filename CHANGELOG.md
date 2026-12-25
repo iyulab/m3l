@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-25
+
 ### Fixed
 
 - **A hidden comment (`<!-- … -->`) is not read any more** (§4.2.5). Fields and models inside a comment of several lines became

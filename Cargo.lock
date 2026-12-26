@@ -313,7 +313,7 @@ checksum = "91d3c7928816ab9ebef4682f0ade7e64c74f0ecd50428cef4eeaa5aa62155307"
 
 [[package]]
 name = "m3l-cabi"
-version = "0.31.0"
+version = "0.32.0"
 dependencies = [
  "m3l-core",
  "m3l-lint",
@@ -322,7 +322,7 @@ dependencies = [
 
 [[package]]
 name = "m3l-cli"
-version = "0.31.0"
+version = "0.32.0"
 dependencies = [
  "clap",
  "glob",
@@ -336,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "m3l-core"
-version = "0.31.0"
+version = "0.32.0"
 dependencies = [
  "pretty_assertions",
  "pulldown-cmark",
@@ -347,7 +347,7 @@ dependencies = [
 
 [[package]]
 name = "m3l-lint"
-version = "0.31.0"
+version = "0.32.0"
 dependencies = [
  "m3l-core",
  "serde",
@@ -356,7 +356,7 @@ dependencies = [
 
 [[package]]
 name = "m3l-napi"
-version = "0.31.0"
+version = "0.32.0"
 dependencies = [
  "m3l-core",
  "m3l-lint",
@@ -368,7 +368,7 @@ dependencies = [
 
 [[package]]
 name = "m3l-wasm"
-version = "0.31.0"
+version = "0.32.0"
 dependencies = [
  "m3l-core",
  "m3l-lint",

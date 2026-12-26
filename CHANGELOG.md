@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-26
+
 ### Added
 
 - **`@check` has a meaning** (§10.8.1), where it was only listed: a condition in the portable subset (§10.7) over the row's
